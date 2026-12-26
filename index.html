@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Investment Portfolio Optimisation &amp; Risk Analytics</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: radial-gradient(1200px 600px at 70% -10%, #dbeafe 0%, #eef5fd 55%);
+         color: #12263f; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         padding: 28px 22px 40px; }
+  .wrap { max-width: 1420px; margin: 0 auto; }
+  header h1 { font-size: 30px; font-weight: 650; letter-spacing: .2px; color: #062a52; }
+  header p { color: #47617f; margin-top: 6px; font-size: 14.5px; max-width: 980px; line-height: 1.55; }
+  .hero { display: grid; gap: 18px; margin-top: 22px;
+          grid-template-columns: 1fr 1.35fr 340px;
+          grid-template-areas: "sharpe retvol alloc" "cum cum alloc" "frontier top risk"; }
+  .card { background: linear-gradient(180deg, #ffffff, #f2f8fe); border: 1px solid #c7ddf2;
+          border-radius: 16px; padding: 22px 24px; box-shadow: 0 10px 30px rgba(30,90,160,.12); }
+  .card h2 { font-size: 19px; font-weight: 600; color: #062a52; margin-bottom: 14px; }
+  h2 { color: #062a52; }
+  .kpi-label { font-size: 17px; color: #2c4a6b; }
+  .kpi-big { font-size: 46px; font-weight: 650; color: #0a4d8c; margin: 8px 0 6px; }
+  .kpi-big .arrow { font-size: 26px; vertical-align: 8px; }
+  .delta { font-size: 14.5px; }
+  .pos { color: #0e7c61; } .neg { color: #c2255c; }
+  .retvol { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .sharpe-card { grid-area: sharpe; } .retvol-card { grid-area: retvol; }
+  .alloc-card { grid-area: alloc; } .cum-card { grid-area: cum; }
+  .frontier-card { grid-area: frontier; } .top-card { grid-area: top; }
+  .risk-card { grid-area: risk; }
+  .donut { width: 220px; height: 220px; display: block; margin: 4px auto 14px; }
+  .donut-big { fill: #0a4d8c; font-size: 34px; font-weight: 650; text-anchor: middle; }
+  .donut-sub { fill: #5b7a99; font-size: 13px; text-anchor: middle; }
+  .leg-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 15px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .leg-name { flex: 1; } .leg-val { font-weight: 600; }
+  .muted { color: #5b7a99; }
+  .chart { width: 100%; height: auto; display: block; }
+  .grid { stroke: #d7e7f5; stroke-width: 1; }
+  .axis { fill: #47617f; font-size: 12px; }
+  .flabel { fill: #2c4a6b; font-size: 13px; }
+  .legend { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 12px; font-size: 14.5px; color: #2c4a6b; }
+  .legend label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .swatch { width: 26px; height: 3px; border-radius: 2px; display: inline-block; }
+  .stat-row { display: flex; justify-content: space-between; align-items: center;
+              padding: 7px 0; font-size: 15.5px; border-bottom: 1px solid #e1edf8; }
+  .stat-row:last-child { border-bottom: none; }
+  .dash { display: inline-block; width: 14px; height: 3px; border-radius: 2px;
+          margin-right: 10px; vertical-align: middle; }
+  .divider { border-top: 1px solid #c7ddf2; margin: 12px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid #e1edf8; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: #47617f; font-weight: 550; }
+  .hl { color: #0a4d8c; font-weight: 650; }
+  td.pos { color: #0e7c61; } td.neg { color: #c2255c; }
+  section.card { margin-top: 18px; }
+  .alloc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+  .alloc-col h3 { font-size: 15px; margin-bottom: 10px; color: #2c4a6b; }
+  .bar-row { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 13.5px; }
+  .bar-name { width: 52px; color: #2c4a6b; }
+  .bar-track { flex: 1; height: 10px; background: #e3eef9; border-radius: 5px; overflow: hidden; }
+  .bar-fill { display: block; height: 100%; border-radius: 5px; }
+  .bar-val { width: 52px; text-align: right; }
+  .corr { font-size: 12px; } .corr th, .corr td { padding: 5px 4px; text-align: center; }
+  .note { color: #47617f; font-size: 13.5px; line-height: 1.6; margin-top: 12px; }
+  footer { color: #5b7a99; font-size: 13px; line-height: 1.65; margin-top: 22px; }
+  @media (max-width: 1080px) {
+    .hero { grid-template-columns: 1fr 1fr;
+            grid-template-areas: "sharpe retvol" "cum cum" "alloc risk" "frontier top"; }
+    .alloc-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .hero { grid-template-columns: 1fr;
+            grid-template-areas: "sharpe" "retvol" "cum" "alloc" "frontier" "top" "risk"; }
+    .retvol { grid-template-columns: 1fr; }
+    .kpi-big { font-size: 38px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Investment Portfolio Optimisation &amp; Risk Analytics</h1>
+  <p>An investment management firm wants a portfolio that balances expected return against risk.
+     Eleven assets — Apple, Microsoft, Nvidia, Amazon, Alphabet, Meta, JPMorgan, Johnson &amp; Johnson,
+     ExxonMobil, SPY and QQQ — analysed over 1,502 trading days.
+     The maximum-Sharpe optimised portfolio is shown against an equal-weighted benchmark.</p>
+</header>
+
+<div class="hero">
+  <div class="card sharpe-card">
+    <div class="kpi-label">Sharpe Ratio</div>
+    <div class="kpi-big">1.39 <span class="arrow pos">&#8593;</span></div>
+    <div class="delta pos">+0.46 vs. equal-weighted (0.93)</div>
+  </div>
+
+  <div class="card retvol-card"><div class="retvol">
+    <div>
+      <div class="kpi-label">Return</div>
+      <div class="kpi-big">28.1% <span class="arrow pos">&#8593;</span></div>
+      <div class="delta pos">+5.2 pts vs. equal-weighted (22.9%)</div>
+    </div>
+    <div>
+      <div class="kpi-label">Volatility</div>
+      <div class="kpi-big">17.3% <span class="arrow neg">&#8595;</span></div>
+      <div class="delta neg">-3.0 pts vs. equal-weighted (20.3%)</div>
+    </div>
+  </div></div>
+
+  <div class="card alloc-card">
+    <h2>Asset Allocation</h2>
+    <svg viewBox="0 0 220 220" class="donut" role="img" aria-label="Asset allocation donut"><path d="M110.0,10.0 A100,100 0 0 1 205.1,140.9 L174.7,131.0 A68,68 0 0 0 110.0,42.0 Z" fill="#0b5cad"><title>Johnson & Johnson 30.0%</title></path><path d="M205.1,140.9 A100,100 0 0 1 51.2,190.9 L70.0,165.0 A68,68 0 0 0 174.7,131.0 Z" fill="#2f8fd0"><title>ExxonMobil 30.0%</title></path><path d="M51.2,190.9 A100,100 0 0 1 14.3,81.0 L44.9,90.3 A68,68 0 0 0 70.0,165.0 Z" fill="#f08c00"><title>Nvidia 19.7%</title></path><path d="M14.3,81.0 A100,100 0 0 1 53.9,27.2 L71.9,53.7 A68,68 0 0 0 44.9,90.3 Z" fill="#7fb8e6"><title>JPMorgan 10.9%</title></path><path d="M53.9,27.2 A100,100 0 0 1 109.5,10.0 L109.7,42.0 A68,68 0 0 0 71.9,53.7 Z" fill="#3b6ea5"><title>Alphabet 9.4%</title></path><path d="M109.5,10.0 A100,100 0 0 1 110.0,10.0 L110.0,42.0 A68,68 0 0 0 109.7,42.0 Z" fill="#bcd9f2"><title>Meta 0.1%</title></path><text x="110" y="106" class="donut-big">60%</text><text x="110" y="130" class="donut-sub">in JNJ + XOM</text></svg>
+    <div class="leg-row"><span class="dot" style="background:#0b5cad"></span><span class="leg-name">Johnson & Johnson <span class="muted">(JNJ)</span></span><span class="leg-val">30.0%</span></div><div class="leg-row"><span class="dot" style="background:#2f8fd0"></span><span class="leg-name">ExxonMobil <span class="muted">(XOM)</span></span><span class="leg-val">30.0%</span></div><div class="leg-row"><span class="dot" style="background:#f08c00"></span><span class="leg-name">Nvidia <span class="muted">(NVDA)</span></span><span class="leg-val">19.7%</span></div><div class="leg-row"><span class="dot" style="background:#7fb8e6"></span><span class="leg-name">JPMorgan <span class="muted">(JPM)</span></span><span class="leg-val">10.9%</span></div><div class="leg-row"><span class="dot" style="background:#3b6ea5"></span><span class="leg-name">Alphabet <span class="muted">(GOOGL)</span></span><span class="leg-val">9.4%</span></div><div class="leg-row"><span class="dot" style="background:#bcd9f2"></span><span class="leg-name">Meta <span class="muted">(META)</span></span><span class="leg-val">0.1%</span></div>
+    <p class="note">Maximum-Sharpe weights, long-only, max 30% per asset. A residual
+       0.1% in Meta is included in the donut and totals.</p>
+  </div>
+
+  <div class="card cum-card">
+    <h2>Cumulative Return — growth of $100,000</h2>
+    <svg viewBox="0 0 860 320" class="chart" preserveAspectRatio="none"><line x1="58" y1="290.0" x2="846" y2="290.0" class="grid"/><text x="50" y="294.0" class="axis" text-anchor="end">$79k</text><line x1="58" y1="221.0" x2="846" y2="221.0" class="grid"/><text x="50" y="225.0" class="axis" text-anchor="end">$203k</text><line x1="58" y1="152.0" x2="846" y2="152.0" class="grid"/><text x="50" y="156.0" class="axis" text-anchor="end">$326k</text><line x1="58" y1="83.0" x2="846" y2="83.0" class="grid"/><text x="50" y="87.0" class="axis" text-anchor="end">$450k</text><line x1="58" y1="14.0" x2="846" y2="14.0" class="grid"/><text x="50" y="18.0" class="axis" text-anchor="end">$573k</text><text x="58.0" y="312" class="axis" text-anchor="middle">2021</text><text x="191.2" y="312" class="axis" text-anchor="middle">2022</text><text x="324.4" y="312" class="axis" text-anchor="middle">2023</text><text x="457.5" y="312" class="axis" text-anchor="middle">2024</text><text x="590.7" y="312" class="axis" text-anchor="middle">2025</text><text x="723.9" y="312" class="axis" text-anchor="middle">2026</text><path class="series s-ms" d="M58.0,275.8 L69.1,270.0 L80.2,268.6 L91.3,265.6 L102.4,262.2 L113.5,258.1 L124.6,258.9 L135.7,256.4 L146.8,257.7 L157.9,250.7 L169.0,249.8 L180.1,248.2 L191.2,246.3 L202.3,246.4 L213.4,240.5 L224.5,248.6 L235.6,243.7 L246.7,252.0 L257.8,245.1 L268.9,250.6 L280.0,257.3 L291.1,246.3 L302.2,239.3 L313.3,243.7 L324.4,237.4 L335.5,237.2 L346.6,232.9 L357.7,227.6 L368.8,225.1 L379.9,218.0 L391.0,212.7 L402.1,211.2 L413.2,214.0 L424.3,221.5 L435.4,215.1 L446.5,212.4 L457.5,204.8 L468.6,194.9 L479.7,184.7 L490.8,188.3 L501.9,178.0 L513.0,174.1 L524.1,169.7 L535.2,165.3 L546.3,166.6 L557.4,162.6 L568.5,159.1 L579.6,167.0 L590.7,164.1 L601.8,158.2 L612.9,161.7 L624.0,169.1 L635.1,160.0 L646.2,150.0 L657.3,136.8 L668.4,128.3 L679.5,119.3 L690.6,110.5 L701.7,105.0 L712.8,99.3 L723.9,78.5 L735.0,70.3 L746.1,66.0 L757.2,61.2 L768.3,64.6 L779.4,60.6 L790.5,45.6 L801.6,32.8 L812.7,31.6 L823.8,26.5 L834.9,52.8 L846.0,61.8" fill="none" stroke="#0b5cad" stroke-width="2.6" stroke-linejoin="round"/><path class="series s-ew" d="M58.0,277.5 L69.1,275.3 L80.2,273.5 L91.3,269.2 L102.4,268.5 L113.5,264.6 L124.6,263.5 L135.7,260.1 L146.8,263.5 L157.9,258.1 L169.0,256.6 L180.1,255.3 L191.2,258.7 L202.3,262.2 L213.4,258.5 L224.5,267.8 L235.6,267.1 L246.7,273.7 L257.8,267.2 L268.9,270.5 L280.0,277.3 L291.1,275.2 L302.2,270.7 L313.3,275.0 L324.4,268.4 L335.5,267.7 L346.6,261.8 L357.7,258.4 L368.8,253.4 L379.9,248.1 L391.0,243.9 L402.1,244.7 L413.2,248.3 L424.3,249.9 L435.4,242.3 L446.5,238.8 L457.5,234.6 L468.6,226.4 L479.7,222.2 L490.8,225.9 L501.9,217.9 L513.0,211.4 L524.1,211.7 L535.2,209.2 L546.3,207.0 L557.4,206.2 L568.5,200.4 L579.6,200.4 L590.7,195.7 L601.8,198.1 L612.9,207.1 L624.0,209.1 L635.1,198.5 L646.2,189.1 L657.3,181.0 L668.4,177.5 L679.5,170.9 L690.6,165.0 L701.7,164.1 L712.8,163.0 L723.9,158.0 L735.0,162.7 L746.1,167.9 L757.2,150.6 L768.3,143.8 L779.4,151.3 L790.5,140.8 L801.6,134.8 L812.7,129.4 L823.8,135.2 L834.9,141.8 L846.0,141.0" fill="none" stroke="#5b7a99" stroke-width="1.8" stroke-linejoin="round"/><path class="series s-mv" d="M58.0,276.5 L69.1,273.4 L80.2,271.3 L91.3,269.5 L102.4,267.7 L113.5,266.4 L124.6,265.8 L135.7,264.7 L146.8,266.5 L157.9,262.2 L169.0,264.2 L180.1,260.8 L191.2,260.0 L202.3,261.5 L213.4,258.0 L224.5,261.0 L235.6,258.6 L246.7,263.7 L257.8,259.3 L268.9,262.5 L280.0,266.9 L291.1,259.4 L302.2,255.8 L313.3,258.4 L324.4,257.1 L335.5,259.3 L346.6,257.5 L357.7,253.7 L368.8,256.0 L379.9,251.2 L391.0,249.4 L402.1,250.5 L413.2,252.2 L424.3,255.2 L435.4,250.1 L446.5,248.3 L457.5,246.3 L468.6,242.9 L479.7,239.9 L490.8,244.2 L501.9,241.0 L513.0,239.5 L524.1,236.5 L535.2,233.5 L546.3,233.8 L557.4,234.5 L568.5,231.4 L579.6,236.2 L590.7,233.0 L601.8,230.3 L612.9,232.0 L624.0,235.3 L635.1,231.3 L646.2,227.4 L657.3,222.3 L668.4,218.4 L679.5,214.8 L690.6,212.8 L701.7,209.0 L712.8,208.0 L723.9,201.5 L735.0,197.3 L746.1,198.5 L757.2,196.2 L768.3,194.5 L779.4,192.5 L790.5,184.7 L801.6,178.6 L812.7,179.1 L823.8,173.6 L834.9,180.8 L846.0,183.4" fill="none" stroke="#7fa8c9" stroke-width="1.6" stroke-dasharray="5 4" stroke-linejoin="round"/></svg>
+    <div class="legend">
+      <label><input type="checkbox" class="toggle" data-series="ms" checked>
+        <span class="swatch" style="background:#0b5cad"></span>Optimised (max Sharpe) — $487,524</label>
+      <label><input type="checkbox" class="toggle" data-series="ew" checked>
+        <span class="swatch" style="background:#5b7a99"></span>Equal-weighted benchmark — $345,802</label>
+      <label><input type="checkbox" class="toggle" data-series="mv" checked>
+        <span class="swatch" style="background:#7fa8c9"></span>Minimum variance — $269,870</label>
+    </div>
+  </div>
+
+  <div class="card frontier-card">
+    <h2>Efficient Frontier</h2>
+    <svg viewBox="0 0 420 300" class="chart"><line x1="46" y1="264.0" x2="406" y2="264.0" class="grid"/><text x="40" y="268.0" class="axis" text-anchor="end">15%</text><text x="46.0" y="282" class="axis" text-anchor="middle">12%</text><line x1="46" y1="181.3" x2="406" y2="181.3" class="grid"/><text x="40" y="185.3" class="axis" text-anchor="end">23%</text><text x="166.0" y="282" class="axis" text-anchor="middle">17%</text><line x1="46" y1="98.7" x2="406" y2="98.7" class="grid"/><text x="40" y="102.7" class="axis" text-anchor="end">31%</text><text x="286.0" y="282" class="axis" text-anchor="middle">23%</text><line x1="46" y1="16.0" x2="406" y2="16.0" class="grid"/><text x="40" y="20.0" class="axis" text-anchor="end">38%</text><text x="406.0" y="282" class="axis" text-anchor="middle">28%</text><text x="233.0" y="298" class="axis" text-anchor="middle">Volatility (annualised)</text><path d="M70.8,236.1 L73.1,226.6 L77.9,217.1 L83.4,207.6 L89.4,198.1 L95.7,188.6 L102.5,179.1 L109.6,169.6 L117.9,160.1 L127.7,150.6 L138.8,141.1 L151.6,131.6 L166.2,122.1 L182.4,112.6 L200.2,103.1 L219.4,93.6 L240.4,84.1 L265.9,74.6 L295.5,65.1 L328.4,55.6 L375.3,46.1" fill="none" stroke="#0b5cad" stroke-width="2.4" stroke-linejoin="round"/><circle cx="231.8" cy="179.7" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="2"><title>Equal-weighted: 22.9% return, 20.3% volatility</title></circle><text x="221.8" y="183.7" class="flabel" text-anchor="end">Equal-weighted</text><circle cx="70.8" cy="236.1" r="6" fill="#7fa8c9" stroke="#ffffff" stroke-width="2"><title>Minimum variance: 17.6% return, 13.4% volatility</title></circle><text x="80.8" y="240.1" class="flabel" text-anchor="start">Minimum variance</text><circle cx="162.2" cy="124.6" r="6" fill="#0b5cad" stroke="#ffffff" stroke-width="2"><title>Maximum Sharpe: 28.1% return, 17.3% volatility</title></circle><text x="172.2" y="128.6" class="flabel" text-anchor="start">Maximum Sharpe</text></svg>
+    <p class="note">Each point on the curve is the highest-return portfolio for its volatility,
+       under the same long-only, 30%-cap constraints.</p>
+  </div>
+
+  <div class="card top-card">
+    <h2>Top Holdings</h2>
+    <div class="stat-row"><span><span class="dash" style="background:#0b5cad"></span>Johnson & Johnson</span><strong>30.0%</strong></div><div class="stat-row"><span><span class="dash" style="background:#2f8fd0"></span>ExxonMobil</span><strong>30.0%</strong></div><div class="stat-row"><span><span class="dash" style="background:#f08c00"></span>Nvidia</span><strong>19.7%</strong></div><div class="stat-row"><span><span class="dash" style="background:#7fb8e6"></span>JPMorgan</span><strong>10.9%</strong></div><div class="stat-row"><span><span class="dash" style="background:#3b6ea5"></span>Alphabet</span><strong>9.4%</strong></div>
+    <div class="divider"></div>
+    <div class="stat-row"><span><span class="dash" style="background:#d6336c"></span>Max Drawdown</span><strong>-19.5%</strong></div>
+    <div class="stat-row"><span><span class="dash" style="background:#0b5cad"></span>Beta vs SPY</span><strong>0.82</strong></div>
+    <div class="stat-row"><span><span class="dash" style="background:#d6336c"></span>VaR 95% (daily)</span><strong>1.62%</strong></div>
+    <div class="stat-row"><span><span class="dash" style="background:#d6336c"></span>VaR 99% (daily)</span><strong>2.83%</strong></div>
+  </div>
+
+  <div class="card risk-card">
+    <h2>Risk Metrics</h2>
+    <table><thead><tr><th>Position</th><th>Weight</th><th>Sector</th></tr></thead>
+    <tbody><tr><td><strong>JNJ</strong></td><td>30.0%</td><td class="muted">Healthcare</td></tr><tr><td><strong>XOM</strong></td><td>30.0%</td><td class="muted">Energy</td></tr><tr><td><strong>NVDA</strong></td><td>19.7%</td><td class="muted">Technology</td></tr><tr><td><strong>JPM</strong></td><td>10.9%</td><td class="muted">Financials</td></tr><tr><td><strong>GOOGL</strong></td><td>9.4%</td><td class="muted">Communication</td></tr></tbody></table>
+    <p class="note">Plus Meta 0.1% (Communication). Weights sum to 100%.</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Three portfolios compared</h2>
+  <table><thead><tr><th>Metric</th><th>Equal-weighted</th><th class="hl">Maximum Sharpe</th><th>Minimum variance</th></tr></thead><tbody><tr><td>Annualised return</td><td>22.9%</td><td class="hl">28.1%</td><td>17.6%</td></tr><tr><td>CAGR</td><td>23.1%</td><td class="hl">30.4%</td><td>18.1%</td></tr><tr><td>Volatility</td><td>20.3%</td><td class="hl">17.3%</td><td>13.4%</td></tr><tr><td>Sharpe ratio</td><td>0.93</td><td class="hl">1.39</td><td>1.01</td></tr><tr><td>Maximum drawdown</td><td>-30.3%</td><td class="hl">-19.5%</td><td>-13.1%</td></tr><tr><td>VaR 95% (daily)</td><td>2.06%</td><td class="hl">1.62%</td><td>1.34%</td></tr><tr><td>VaR 99% (daily)</td><td>3.37%</td><td class="hl">2.83%</td><td>2.28%</td></tr><tr><td>VaR 95% (1 month)</td><td>8.1%</td><td class="hl">6.3%</td><td>4.4%</td></tr><tr><td>$100,000 grows to</td><td>$345,802</td><td class="hl">$487,524</td><td>$269,870</td></tr></tbody></table>
+  <p class="note">Annualised return is the mean daily return &times; 252; volatility is daily
+     standard deviation &times; &radic;252. Sharpe uses a 4% risk-free rate.
+     VaR is historical: the loss exceeded on 5% (or 1%) of days; the 1-month figure uses
+     overlapping 21-trading-day returns.</p>
+</section>
+
+<section class="card">
+  <h2>Drawdowns</h2>
+  <svg viewBox="0 0 860 240" class="chart" preserveAspectRatio="none"><line x1="58" y1="210.0" x2="846" y2="210.0" class="grid"/><text x="50" y="214.0" class="axis" text-anchor="end">-30%</text><line x1="58" y1="161.0" x2="846" y2="161.0" class="grid"/><text x="50" y="165.0" class="axis" text-anchor="end">-23%</text><line x1="58" y1="112.0" x2="846" y2="112.0" class="grid"/><text x="50" y="116.0" class="axis" text-anchor="end">-15%</text><line x1="58" y1="63.0" x2="846" y2="63.0" class="grid"/><text x="50" y="67.0" class="axis" text-anchor="end">-8%</text><line x1="58" y1="14.0" x2="846" y2="14.0" class="grid"/><text x="50" y="18.0" class="axis" text-anchor="end">0%</text><text x="58.0" y="232" class="axis" text-anchor="middle">2021</text><text x="191.2" y="232" class="axis" text-anchor="middle">2022</text><text x="324.4" y="232" class="axis" text-anchor="middle">2023</text><text x="457.5" y="232" class="axis" text-anchor="middle">2024</text><text x="590.7" y="232" class="axis" text-anchor="middle">2025</text><text x="723.9" y="232" class="axis" text-anchor="middle">2026</text><path class="series s-ms" d="M58.0,40.5 L69.1,37.9 L80.2,24.2 L91.3,25.5 L102.4,14.1 L113.5,14.0 L124.6,30.9 L135.7,20.5 L146.8,31.3 L157.9,14.0 L169.0,35.4 L180.1,23.8 L191.2,25.7 L202.3,41.1 L213.4,25.1 L224.5,79.4 L235.6,46.3 L246.7,102.4 L257.8,55.9 L268.9,93.1 L280.0,138.9 L291.1,64.3 L302.2,16.7 L313.3,46.8 L324.4,24.5 L335.5,34.9 L346.6,14.0 L357.7,14.0 L368.8,25.1 L379.9,14.0 L391.0,15.5 L402.1,16.4 L413.2,35.7 L424.3,74.8 L435.4,41.4 L446.5,27.4 L457.5,25.4 L468.6,14.3 L479.7,14.0 L490.8,33.4 L501.9,14.0 L513.0,15.8 L524.1,14.8 L535.2,18.7 L546.3,23.7 L557.4,32.6 L568.5,26.8 L579.6,55.4 L590.7,45.1 L601.8,27.8 L612.9,40.4 L624.0,66.9 L635.1,34.2 L646.2,16.3 L657.3,20.5 L668.4,14.3 L679.5,14.0 L690.6,15.2 L701.7,14.0 L712.8,16.6 L723.9,14.0 L735.0,20.1 L746.1,14.0 L757.2,14.0 L768.3,43.5 L779.4,34.3 L790.5,17.9 L801.6,22.9 L812.7,27.9 L823.8,22.2 L834.9,76.5 L846.0,95.1" fill="none" stroke="#0b5cad" stroke-width="2.2" stroke-linejoin="round"/><path class="series s-ew" d="M58.0,39.8 L69.1,41.0 L80.2,22.0 L91.3,21.5 L102.4,15.0 L113.5,14.0 L124.6,25.3 L135.7,16.1 L146.8,47.1 L157.9,14.0 L169.0,30.6 L180.1,24.0 L191.2,51.0 L202.3,79.0 L213.4,49.3 L224.5,124.0 L235.6,118.5 L246.7,171.4 L257.8,119.7 L268.9,146.3 L280.0,200.7 L291.1,183.8 L302.2,147.5 L313.3,182.4 L324.4,129.1 L335.5,123.2 L346.6,76.3 L357.7,48.4 L368.8,20.4 L379.9,14.0 L391.0,14.9 L402.1,20.6 L413.2,45.8 L424.3,57.3 L435.4,20.4 L446.5,16.2 L457.5,30.1 L468.6,14.1 L479.7,16.5 L490.8,45.5 L501.9,20.7 L513.0,19.4 L524.1,43.2 L535.2,30.6 L546.3,19.5 L557.4,30.7 L568.5,19.4 L579.6,35.3 L590.7,19.7 L601.8,39.6 L612.9,80.4 L624.0,89.4 L635.1,41.5 L646.2,14.0 L657.3,14.0 L668.4,17.6 L679.5,15.2 L690.6,21.2 L701.7,17.6 L712.8,19.4 L723.9,17.6 L735.0,35.0 L746.1,53.9 L757.2,15.1 L768.3,15.4 L779.4,40.7 L790.5,15.0 L801.6,19.0 L812.7,22.3 L823.8,46.8 L834.9,67.0 L846.0,64.5" fill="none" stroke="#d6336c" stroke-width="1.8" stroke-linejoin="round"/><path class="series s-mv" d="M58.0,34.3 L69.1,32.8 L80.2,19.6 L91.3,21.1 L102.4,18.3 L113.5,14.0 L124.6,18.5 L135.7,16.8 L146.8,35.2 L157.9,14.3 L169.0,40.0 L180.1,16.8 L191.2,21.8 L202.3,39.2 L213.4,24.2 L224.5,49.7 L235.6,29.6 L246.7,72.4 L257.8,35.5 L268.9,61.8 L280.0,98.4 L291.1,36.3 L302.2,14.0 L313.3,35.2 L324.4,24.9 L335.5,44.9 L346.6,29.8 L357.7,14.0 L368.8,32.5 L379.9,14.0 L391.0,18.3 L402.1,26.9 L413.2,40.3 L424.3,62.6 L435.4,24.3 L446.5,15.9 L457.5,22.1 L468.6,14.0 L479.7,14.0 L490.8,44.3 L501.9,26.7 L513.0,16.7 L524.1,18.2 L535.2,14.0 L546.3,15.6 L557.4,31.4 L568.5,14.0 L579.6,44.7 L590.7,24.6 L601.8,18.0 L612.9,28.8 L624.0,49.4 L635.1,24.8 L646.2,14.0 L657.3,18.0 L668.4,14.0 L679.5,14.0 L690.6,18.1 L701.7,14.0 L712.8,18.1 L723.9,18.0 L735.0,14.0 L746.1,21.4 L757.2,14.0 L768.3,21.1 L779.4,14.5 L790.5,14.0 L801.6,18.8 L812.7,28.6 L823.8,19.1 L834.9,47.7 L846.0,58.0" fill="none" stroke="#7fa8c9" stroke-width="1.6" stroke-dasharray="5 4" stroke-linejoin="round"/></svg>
+  <div class="legend">
+    <span><span class="swatch" style="background:#0b5cad"></span> Maximum Sharpe (-19.5% worst)</span>
+    <span><span class="swatch" style="background:#d6336c"></span> Equal-weighted (-30.3% worst)</span>
+    <span><span class="swatch" style="background:#7fa8c9"></span> Minimum variance (-13.1% worst)</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Asset allocation — all three portfolios</h2>
+  <div class="alloc-grid"><div class="alloc-col"><h3>Equal-weighted</h3><div class="bar-row"><span class="bar-name">AAPL</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">MSFT</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">NVDA</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">AMZN</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">GOOGL</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">META</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">JPM</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">JNJ</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">XOM</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">SPY</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div><div class="bar-row"><span class="bar-name">QQQ</span><span class="bar-track"><span class="bar-fill" style="width:9.1%;background:#5b7a99"></span></span><span class="bar-val">9.1%</span></div></div><div class="alloc-col"><h3>Maximum Sharpe</h3><div class="bar-row"><span class="bar-name">NVDA</span><span class="bar-track"><span class="bar-fill" style="width:19.7%;background:#0b5cad"></span></span><span class="bar-val">19.7%</span></div><div class="bar-row"><span class="bar-name">GOOGL</span><span class="bar-track"><span class="bar-fill" style="width:9.4%;background:#0b5cad"></span></span><span class="bar-val">9.4%</span></div><div class="bar-row"><span class="bar-name">META</span><span class="bar-track"><span class="bar-fill" style="width:0.1%;background:#0b5cad"></span></span><span class="bar-val">0.1%</span></div><div class="bar-row"><span class="bar-name">JPM</span><span class="bar-track"><span class="bar-fill" style="width:10.9%;background:#0b5cad"></span></span><span class="bar-val">10.9%</span></div><div class="bar-row"><span class="bar-name">JNJ</span><span class="bar-track"><span class="bar-fill" style="width:30.0%;background:#0b5cad"></span></span><span class="bar-val">30.0%</span></div><div class="bar-row"><span class="bar-name">XOM</span><span class="bar-track"><span class="bar-fill" style="width:30.0%;background:#0b5cad"></span></span><span class="bar-val">30.0%</span></div></div><div class="alloc-col"><h3>Minimum variance</h3><div class="bar-row"><span class="bar-name">MSFT</span><span class="bar-track"><span class="bar-fill" style="width:9.3%;background:#7fa8c9"></span></span><span class="bar-val">9.3%</span></div><div class="bar-row"><span class="bar-name">GOOGL</span><span class="bar-track"><span class="bar-fill" style="width:0.1%;background:#7fa8c9"></span></span><span class="bar-val">0.1%</span></div><div class="bar-row"><span class="bar-name">JPM</span><span class="bar-track"><span class="bar-fill" style="width:8.3%;background:#7fa8c9"></span></span><span class="bar-val">8.3%</span></div><div class="bar-row"><span class="bar-name">JNJ</span><span class="bar-track"><span class="bar-fill" style="width:30.0%;background:#7fa8c9"></span></span><span class="bar-val">30.0%</span></div><div class="bar-row"><span class="bar-name">XOM</span><span class="bar-track"><span class="bar-fill" style="width:18.4%;background:#7fa8c9"></span></span><span class="bar-val">18.4%</span></div><div class="bar-row"><span class="bar-name">SPY</span><span class="bar-track"><span class="bar-fill" style="width:30.0%;background:#7fa8c9"></span></span><span class="bar-val">30.0%</span></div><div class="bar-row"><span class="bar-name">QQQ</span><span class="bar-track"><span class="bar-fill" style="width:3.9%;background:#7fa8c9"></span></span><span class="bar-val">3.9%</span></div></div></div>
+</section>
+
+<section class="card">
+  <h2>Asset risk and return</h2>
+  <table><thead><tr><th>Asset</th><th>Ann. return</th><th>Volatility</th><th>Sharpe</th><th>Max drawdown</th><th>Beta vs SPY</th><th>VaR 95% daily</th></tr></thead><tbody><tr><td><strong>AAPL</strong> <span class="muted">Apple</span></td><td>20.3%</td><td>27.5%</td><td>0.59</td><td>-33.4%</td><td>1.14</td><td>2.69%</td></tr><tr><td><strong>MSFT</strong> <span class="muted">Microsoft</span></td><td>17.0%</td><td>27.6%</td><td>0.47</td><td>-37.1%</td><td>1.12</td><td>2.68%</td></tr><tr><td><strong>NVDA</strong> <span class="muted">Nvidia</span></td><td>53.8%</td><td>52.8%</td><td>0.94</td><td>-66.3%</td><td>2.18</td><td>4.72%</td></tr><tr><td><strong>AMZN</strong> <span class="muted">Amazon</span></td><td>14.9%</td><td>35.1%</td><td>0.31</td><td>-56.1%</td><td>1.43</td><td>3.24%</td></tr><tr><td><strong>GOOGL</strong> <span class="muted">Alphabet</span></td><td>25.5%</td><td>31.8%</td><td>0.67</td><td>-44.3%</td><td>1.25</td><td>3.03%</td></tr><tr><td><strong>META</strong> <span class="muted">Meta</span></td><td>26.4%</td><td>43.5%</td><td>0.51</td><td>-76.7%</td><td>1.54</td><td>3.92%</td></tr><tr><td><strong>JPM</strong> <span class="muted">JPMorgan</span></td><td>20.4%</td><td>24.0%</td><td>0.68</td><td>-38.8%</td><td>0.87</td><td>2.37%</td></tr><tr><td><strong>JNJ</strong> <span class="muted">Johnson & Johnson</span></td><td>12.6%</td><td>17.6%</td><td>0.49</td><td>-18.4%</td><td>0.18</td><td>1.67%</td></tr><tr><td><strong>XOM</strong> <span class="muted">ExxonMobil</span></td><td>30.3%</td><td>27.2%</td><td>0.97</td><td>-21.2%</td><td>0.41</td><td>2.77%</td></tr><tr><td><strong>SPY</strong> <span class="muted">SPY (S&P 500 ETF)</span></td><td>14.2%</td><td>16.9%</td><td>0.60</td><td>-24.5%</td><td>1.00</td><td>1.64%</td></tr><tr><td><strong>QQQ</strong> <span class="muted">QQQ (Nasdaq-100 ETF)</span></td><td>16.2%</td><td>23.0%</td><td>0.53</td><td>-35.1%</td><td>1.28</td><td>2.37%</td></tr></tbody></table>
+</section>
+
+<section class="card">
+  <h2>Correlation of daily returns</h2>
+  <table class="corr"><thead><tr><th></th><th>AAPL</th><th>MSFT</th><th>NVDA</th><th>AMZN</th><th>GOOGL</th><th>META</th><th>JPM</th><th>JNJ</th><th>XOM</th><th>SPY</th><th>QQQ</th></tr></thead><tbody><tr><th>AAPL</th><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="AAPL vs AAPL: 1.00">1.00</td><td style="background:rgba(11,92,173,0.49);" title="AAPL vs MSFT: 0.54">0.54</td><td style="background:rgba(11,92,173,0.41);" title="AAPL vs NVDA: 0.45">0.45</td><td style="background:rgba(11,92,173,0.44);" title="AAPL vs AMZN: 0.49">0.49</td><td style="background:rgba(11,92,173,0.45);" title="AAPL vs GOOGL: 0.50">0.50</td><td style="background:rgba(11,92,173,0.40);" title="AAPL vs META: 0.44">0.44</td><td style="background:rgba(11,92,173,0.30);" title="AAPL vs JPM: 0.34">0.34</td><td style="background:rgba(11,92,173,0.14);" title="AAPL vs JNJ: 0.16">0.16</td><td style="background:rgba(11,92,173,0.13);" title="AAPL vs XOM: 0.15">0.15</td><td style="background:rgba(11,92,173,0.63);color:#ffffff;font-weight:600;" title="AAPL vs SPY: 0.70">0.70</td><td style="background:rgba(11,92,173,0.62);color:#ffffff;font-weight:600;" title="AAPL vs QQQ: 0.69">0.69</td></tr><tr><th>MSFT</th><td style="background:rgba(11,92,173,0.49);" title="MSFT vs AAPL: 0.54">0.54</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="MSFT vs MSFT: 1.00">1.00</td><td style="background:rgba(11,92,173,0.49);" title="MSFT vs NVDA: 0.54">0.54</td><td style="background:rgba(11,92,173,0.55);" title="MSFT vs AMZN: 0.61">0.61</td><td style="background:rgba(11,92,173,0.49);" title="MSFT vs GOOGL: 0.55">0.55</td><td style="background:rgba(11,92,173,0.46);" title="MSFT vs META: 0.51">0.51</td><td style="background:rgba(11,92,173,0.26);" title="MSFT vs JPM: 0.28">0.28</td><td style="background:rgba(11,92,173,0.03);" title="MSFT vs JNJ: 0.03">0.03</td><td style="background:rgba(11,92,173,0.04);" title="MSFT vs XOM: 0.04">0.04</td><td style="background:rgba(11,92,173,0.62);color:#ffffff;font-weight:600;" title="MSFT vs SPY: 0.69">0.69</td><td style="background:rgba(11,92,173,0.64);color:#ffffff;font-weight:600;" title="MSFT vs QQQ: 0.71">0.71</td></tr><tr><th>NVDA</th><td style="background:rgba(11,92,173,0.41);" title="NVDA vs AAPL: 0.45">0.45</td><td style="background:rgba(11,92,173,0.49);" title="NVDA vs MSFT: 0.54">0.54</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="NVDA vs NVDA: 1.00">1.00</td><td style="background:rgba(11,92,173,0.46);" title="NVDA vs AMZN: 0.51">0.51</td><td style="background:rgba(11,92,173,0.44);" title="NVDA vs GOOGL: 0.49">0.49</td><td style="background:rgba(11,92,173,0.42);" title="NVDA vs META: 0.47">0.47</td><td style="background:rgba(11,92,173,0.27);" title="NVDA vs JPM: 0.31">0.31</td><td style="background:rgba(214,51,108,0.10);" title="NVDA vs JNJ: -0.11">-0.11</td><td style="background:rgba(11,92,173,0.04);" title="NVDA vs XOM: 0.05">0.05</td><td style="background:rgba(11,92,173,0.63);color:#ffffff;font-weight:600;" title="NVDA vs SPY: 0.70">0.70</td><td style="background:rgba(11,92,173,0.70);color:#ffffff;font-weight:600;" title="NVDA vs QQQ: 0.78">0.78</td></tr><tr><th>AMZN</th><td style="background:rgba(11,92,173,0.44);" title="AMZN vs AAPL: 0.49">0.49</td><td style="background:rgba(11,92,173,0.55);" title="AMZN vs MSFT: 0.61">0.61</td><td style="background:rgba(11,92,173,0.46);" title="AMZN vs NVDA: 0.51">0.51</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="AMZN vs AMZN: 1.00">1.00</td><td style="background:rgba(11,92,173,0.56);" title="AMZN vs GOOGL: 0.62">0.62</td><td style="background:rgba(11,92,173,0.51);" title="AMZN vs META: 0.57">0.57</td><td style="background:rgba(11,92,173,0.29);" title="AMZN vs JPM: 0.33">0.33</td><td style="background:rgba(11,92,173,0.00);" title="AMZN vs JNJ: 0.00">0.00</td><td style="background:rgba(11,92,173,0.05);" title="AMZN vs XOM: 0.05">0.05</td><td style="background:rgba(11,92,173,0.62);color:#ffffff;font-weight:600;" title="AMZN vs SPY: 0.69">0.69</td><td style="background:rgba(11,92,173,0.65);color:#ffffff;font-weight:600;" title="AMZN vs QQQ: 0.73">0.73</td></tr><tr><th>GOOGL</th><td style="background:rgba(11,92,173,0.45);" title="GOOGL vs AAPL: 0.50">0.50</td><td style="background:rgba(11,92,173,0.49);" title="GOOGL vs MSFT: 0.55">0.55</td><td style="background:rgba(11,92,173,0.44);" title="GOOGL vs NVDA: 0.49">0.49</td><td style="background:rgba(11,92,173,0.56);" title="GOOGL vs AMZN: 0.62">0.62</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="GOOGL vs GOOGL: 1.00">1.00</td><td style="background:rgba(11,92,173,0.47);" title="GOOGL vs META: 0.52">0.52</td><td style="background:rgba(11,92,173,0.27);" title="GOOGL vs JPM: 0.30">0.30</td><td style="background:rgba(11,92,173,0.05);" title="GOOGL vs JNJ: 0.05">0.05</td><td style="background:rgba(11,92,173,0.05);" title="GOOGL vs XOM: 0.06">0.06</td><td style="background:rgba(11,92,173,0.60);color:#ffffff;font-weight:600;" title="GOOGL vs SPY: 0.67">0.67</td><td style="background:rgba(11,92,173,0.63);color:#ffffff;font-weight:600;" title="GOOGL vs QQQ: 0.70">0.70</td></tr><tr><th>META</th><td style="background:rgba(11,92,173,0.40);" title="META vs AAPL: 0.44">0.44</td><td style="background:rgba(11,92,173,0.46);" title="META vs MSFT: 0.51">0.51</td><td style="background:rgba(11,92,173,0.42);" title="META vs NVDA: 0.47">0.47</td><td style="background:rgba(11,92,173,0.51);" title="META vs AMZN: 0.57">0.57</td><td style="background:rgba(11,92,173,0.47);" title="META vs GOOGL: 0.52">0.52</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="META vs META: 1.00">1.00</td><td style="background:rgba(11,92,173,0.26);" title="META vs JPM: 0.28">0.28</td><td style="background:rgba(214,51,108,0.01);" title="META vs JNJ: -0.01">-0.01</td><td style="background:rgba(11,92,173,0.02);" title="META vs XOM: 0.02">0.02</td><td style="background:rgba(11,92,173,0.54);" title="META vs SPY: 0.60">0.60</td><td style="background:rgba(11,92,173,0.58);color:#ffffff;font-weight:600;" title="META vs QQQ: 0.65">0.65</td></tr><tr><th>JPM</th><td style="background:rgba(11,92,173,0.30);" title="JPM vs AAPL: 0.34">0.34</td><td style="background:rgba(11,92,173,0.26);" title="JPM vs MSFT: 0.28">0.28</td><td style="background:rgba(11,92,173,0.27);" title="JPM vs NVDA: 0.31">0.31</td><td style="background:rgba(11,92,173,0.29);" title="JPM vs AMZN: 0.33">0.33</td><td style="background:rgba(11,92,173,0.27);" title="JPM vs GOOGL: 0.30">0.30</td><td style="background:rgba(11,92,173,0.26);" title="JPM vs META: 0.28">0.28</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="JPM vs JPM: 1.00">1.00</td><td style="background:rgba(11,92,173,0.17);" title="JPM vs JNJ: 0.19">0.19</td><td style="background:rgba(11,92,173,0.27);" title="JPM vs XOM: 0.30">0.30</td><td style="background:rgba(11,92,173,0.55);" title="JPM vs SPY: 0.61">0.61</td><td style="background:rgba(11,92,173,0.41);" title="JPM vs QQQ: 0.45">0.45</td></tr><tr><th>JNJ</th><td style="background:rgba(11,92,173,0.14);" title="JNJ vs AAPL: 0.16">0.16</td><td style="background:rgba(11,92,173,0.03);" title="JNJ vs MSFT: 0.03">0.03</td><td style="background:rgba(214,51,108,0.10);" title="JNJ vs NVDA: -0.11">-0.11</td><td style="background:rgba(11,92,173,0.00);" title="JNJ vs AMZN: 0.00">0.00</td><td style="background:rgba(11,92,173,0.05);" title="JNJ vs GOOGL: 0.05">0.05</td><td style="background:rgba(214,51,108,0.01);" title="JNJ vs META: -0.01">-0.01</td><td style="background:rgba(11,92,173,0.17);" title="JNJ vs JPM: 0.19">0.19</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="JNJ vs JNJ: 1.00">1.00</td><td style="background:rgba(11,92,173,0.11);" title="JNJ vs XOM: 0.12">0.12</td><td style="background:rgba(11,92,173,0.16);" title="JNJ vs SPY: 0.17">0.17</td><td style="background:rgba(11,92,173,0.03);" title="JNJ vs QQQ: 0.03">0.03</td></tr><tr><th>XOM</th><td style="background:rgba(11,92,173,0.13);" title="XOM vs AAPL: 0.15">0.15</td><td style="background:rgba(11,92,173,0.04);" title="XOM vs MSFT: 0.04">0.04</td><td style="background:rgba(11,92,173,0.04);" title="XOM vs NVDA: 0.05">0.05</td><td style="background:rgba(11,92,173,0.05);" title="XOM vs AMZN: 0.05">0.05</td><td style="background:rgba(11,92,173,0.05);" title="XOM vs GOOGL: 0.06">0.06</td><td style="background:rgba(11,92,173,0.02);" title="XOM vs META: 0.02">0.02</td><td style="background:rgba(11,92,173,0.27);" title="XOM vs JPM: 0.30">0.30</td><td style="background:rgba(11,92,173,0.11);" title="XOM vs JNJ: 0.12">0.12</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="XOM vs XOM: 1.00">1.00</td><td style="background:rgba(11,92,173,0.23);" title="XOM vs SPY: 0.25">0.25</td><td style="background:rgba(11,92,173,0.10);" title="XOM vs QQQ: 0.11">0.11</td></tr><tr><th>SPY</th><td style="background:rgba(11,92,173,0.63);color:#ffffff;font-weight:600;" title="SPY vs AAPL: 0.70">0.70</td><td style="background:rgba(11,92,173,0.62);color:#ffffff;font-weight:600;" title="SPY vs MSFT: 0.69">0.69</td><td style="background:rgba(11,92,173,0.63);color:#ffffff;font-weight:600;" title="SPY vs NVDA: 0.70">0.70</td><td style="background:rgba(11,92,173,0.62);color:#ffffff;font-weight:600;" title="SPY vs AMZN: 0.69">0.69</td><td style="background:rgba(11,92,173,0.60);color:#ffffff;font-weight:600;" title="SPY vs GOOGL: 0.67">0.67</td><td style="background:rgba(11,92,173,0.54);" title="SPY vs META: 0.60">0.60</td><td style="background:rgba(11,92,173,0.55);" title="SPY vs JPM: 0.61">0.61</td><td style="background:rgba(11,92,173,0.16);" title="SPY vs JNJ: 0.17">0.17</td><td style="background:rgba(11,92,173,0.23);" title="SPY vs XOM: 0.25">0.25</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="SPY vs SPY: 1.00">1.00</td><td style="background:rgba(11,92,173,0.85);color:#ffffff;font-weight:600;" title="SPY vs QQQ: 0.94">0.94</td></tr><tr><th>QQQ</th><td style="background:rgba(11,92,173,0.62);color:#ffffff;font-weight:600;" title="QQQ vs AAPL: 0.69">0.69</td><td style="background:rgba(11,92,173,0.64);color:#ffffff;font-weight:600;" title="QQQ vs MSFT: 0.71">0.71</td><td style="background:rgba(11,92,173,0.70);color:#ffffff;font-weight:600;" title="QQQ vs NVDA: 0.78">0.78</td><td style="background:rgba(11,92,173,0.65);color:#ffffff;font-weight:600;" title="QQQ vs AMZN: 0.73">0.73</td><td style="background:rgba(11,92,173,0.63);color:#ffffff;font-weight:600;" title="QQQ vs GOOGL: 0.70">0.70</td><td style="background:rgba(11,92,173,0.58);color:#ffffff;font-weight:600;" title="QQQ vs META: 0.65">0.65</td><td style="background:rgba(11,92,173,0.41);" title="QQQ vs JPM: 0.45">0.45</td><td style="background:rgba(11,92,173,0.03);" title="QQQ vs JNJ: 0.03">0.03</td><td style="background:rgba(11,92,173,0.10);" title="QQQ vs XOM: 0.11">0.11</td><td style="background:rgba(11,92,173,0.85);color:#ffffff;font-weight:600;" title="QQQ vs SPY: 0.94">0.94</td><td style="background:rgba(11,92,173,0.90);color:#ffffff;font-weight:600;" title="QQQ vs QQQ: 1.00">1.00</td></tr></tbody></table>
+  <p class="note">Blue is positive correlation, pink is negative. SPY and QQQ move almost
+     together, while Johnson &amp; Johnson and ExxonMobil diversify the technology-heavy names —
+     which is why the optimiser loads up on them.</p>
+</section>
+
+<section class="card">
+  <h2>Performance by market condition</h2>
+  <table><thead><tr><th>Market condition</th><th>Days</th><th>Equal-weighted</th><th class="hl">Maximum Sharpe</th><th>Minimum variance</th></tr></thead><tbody><tr><td>Bull (SPY above 200-day average)</td><td>1209</td><td class="pos">36.3%</td><td class="pos">38.1%</td><td class="pos">24.1%</td></tr><tr><td>Bear (SPY below 200-day average)</td><td>293</td><td class="neg">-32.4%</td><td class="neg">-13.0%</td><td class="neg">-9.6%</td></tr><tr><td>High volatility (top quartile)</td><td>371</td><td class="pos">13.5%</td><td class="pos">11.4%</td><td class="pos">10.0%</td></tr><tr><td>Calm</td><td>1111</td><td class="pos">25.6%</td><td class="pos">33.0%</td><td class="pos">19.5%</td></tr></tbody></table><p class="note">Annualised return within each regime. Worst episode in the sample: SPY fell -24.5% from 2022-01-03 to 2022-10-12; equal-weighted -29.0%, maximum Sharpe -9.9%, minimum variance -7.7% over the same window.</p>
+</section>
+
+<section class="card">
+  <h2>Reading this honestly</h2>
+  <p class="note">The optimised portfolios were chosen using the same history they are judged on
+     (in-sample optimisation), so their advantage is flattered by look-ahead bias — an
+     out-of-sample backtest is the natural next step. Expected returns are estimated from past
+     data and carry large estimation error; the 11 names were picked with hindsight
+     (survivorship/selection bias); trading costs, taxes and rebalancing frictions are ignored;
+     and the risk-free rate is a flat 4%. Past performance does not
+     guarantee future results. Tools: Python and Excel.</p>
+</section>
+
+<footer>
+  Source: Yahoo Finance (adjusted closing prices, dividends &amp; splits adjusted). 2021-01-04 to 2026-12-24 ·
+  1,502 trading days · currency USD · daily simple returns ·
+  long-only, weights sum to 100%, maximum 30% per asset ·
+  Sharpe ratio at a 4% risk-free rate.
+</footer>
+</div>
+<script>
+  document.querySelectorAll('.toggle').forEach(function (box) {
+    box.addEventListener('change', function () {
+      document.querySelectorAll('.s-' + box.dataset.series).forEach(function (el) {
+        el.style.display = box.checked ? '' : 'none';
+      });
+    });
+  });
+</script>
+</body>
+</html>
